@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مولّد الباركود الذكي — منصة توليد QR والباركود الخطي محلياً</title>
+  <meta name="description" content="منصة عربية مجانية لتوليد رموز QR والباركود الخطي (Code128, EAN-13, PDF417) بالكامل داخل المتصفح مع دعم التخصيص، التصدير، والدفعات." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons & Barcode/Export Libraries (Client-Side) -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.3/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.2/dist/bwip-js-min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .preview-checker {
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 0.5rem;
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="qr-code" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight truncate">مولّد الباركود الذكي</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">معالجة محلية 100% داخل المتصفح • خصوصية تامة</p>
+        </div>
+      </div>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl" aria-label="التنقل الرئيسي">
+        <button type="button" data-nav="generator" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm flex items-center gap-1.5">
+          <i data-lucide="sliders" class="w-4 h-4"></i> المولّد
+        </button>
+        <button type="button" data-nav="batch" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i> دفعة ZIP
+        </button>
+        <button type="button" data-nav="history" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+          <i data-lucide="history" class="w-4 h-4"></i> السجل
+          <span id="historyBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">0</span>
+        </button>
+        <button type="button" data-nav="about" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> حول والخصوصية
+        </button>
+      </nav>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="themeToggleBtn" class="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center transition-colors" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي">
+          <i data-lucide="moon" id="themeIconMoon" class="w-4 h-4 text-slate-700 dark:hidden"></i>
+          <i data-lucide="sun" id="themeIconSun" class="w-4 h-4 text-amber-400 hidden dark:block"></i>
+        </button>
+        <button type="button" id="mobileMenuBtn" class="md:hidden w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center" aria-label="القائمة">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Nav Drawer -->
+    <div id="mobileNav" class="hidden md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5">
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-nav="generator" class="nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center gap-1.5">
+          <i data-lucide="sliders" class="w-4 h-4"></i> المولّد
+        </button>
+        <button type="button" data-nav="batch" class="nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i> دفعة ZIP
+        </button>
+        <button type="button" data-nav="history" class="nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+          <i data-lucide="history" class="w-4 h-4"></i> السجل
+        </button>
+        <button type="button" data-nav="about" class="nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> حول والخصوصية
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== VIEW 1: GENERATOR ==================== -->
+    <section id="view-generator" class="fade-in">
+      <!-- Mode Toggle -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div class="inline-flex p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
+          <button type="button" id="modeQrBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2">
+            <i data-lucide="qr-code" class="w-4 h-4"></i> باركود QR ثنائي الأبعاد
+          </button>
+          <button type="button" id="modeLinearBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-2">
+            <i data-lucide="barcode" class="w-4 h-4"></i> باركود خطي 1D و PDF417
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-3 py-2 rounded-xl">
+          <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>توليد فوري داخل جهازك — لا يتم رفع أي بيانات لخوادم خارجية</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Right Column (Controls & Inputs) -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- QR Input Panel -->
+          <div id="qrPanel" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2.5">نوع محتوى رمز QR</label>
+              <div id="qrTypeGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                <button type="button" data-qr-type="url" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                  <i data-lucide="link" class="w-4 h-4"></i> رابط
+                </button>
+                <button type="button" data-qr-type="text" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="type" class="w-4 h-4"></i> نص
+                </button>
+                <button type="button" data-qr-type="image" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="image" class="w-4 h-4"></i> صورة
+                </button>
+                <button type="button" data-qr-type="file" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="file-text" class="w-4 h-4"></i> ملف / PDF
+                </button>
+                <button type="button" data-qr-type="vcard" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="contact" class="w-4 h-4"></i> جهة اتصال
+                </button>
+                <button type="button" data-qr-type="wifi" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="wifi" class="w-4 h-4"></i> WiFi
+                </button>
+                <button type="button" data-qr-type="email" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="mail" class="w-4 h-4"></i> بريد
+                </button>
+                <button type="button" data-qr-type="sms" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="message-square" class="w-4 h-4"></i> SMS
+                </button>
+                <button type="button" data-qr-type="geo" class="qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="map-pin" class="w-4 h-4"></i> موقع جغرافي
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic QR Form Fields -->
+            <div id="qrFormFields" class="space-y-4">
+              <!-- URL -->
+              <div data-form="url" class="qr-subform space-y-2">
+                <label for="inputUrl" class="block text-sm font-bold">الرابط الإلكتروني (URL)</label>
+                <input id="inputUrl" type="url" dir="ltr" value="https://www.google.com" placeholder="https://example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm text-left" />
+              </div>
+
+              <!-- Text -->
+              <div data-form="text" class="qr-subform hidden space-y-2">
+                <label for="inputText" class="block text-sm font-bold">النص الحر (يدعم العربية والرموز)</label>
+                <textarea id="inputText" rows="4" placeholder="اكتب النص الذي ترغب في تحويله إلى رمز QR..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></textarea>
+              </div>
+
+              <!-- Image -->
+              <div data-form="image" class="qr-subform hidden space-y-3">
+                <div class="flex gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                  <button type="button" id="imgModeUrlBtn" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">رابط صورة مباشر (موصى به للهاتف)</button>
+                  <button type="button" id="imgModeLocalBtn" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300">تضمين صورة محلية (Data URL)</button>
+                </div>
+
+                <!-- Direct Image URL -->
+                <div id="imgUrlBox" class="space-y-2">
+                  <label for="inputImgUrl" class="block text-sm font-bold">الرابط المباشر للصورة (PNG / JPG / WebP)</label>
+                  <input id="inputImgUrl" type="url" dir="ltr" placeholder="https://example.com/photo.jpg" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm text-left" />
+                  <p class="text-xs text-slate-500 dark:text-slate-400">عند المسح بكاميرا الهاتف، يفتح المتصفح الصورة مباشرة دون أي صفحة وسيطة ويمكن حفظها فوراً على الجهاز.</p>
+                </div>
+
+                <!-- Local Embedded Image Data URL -->
+                <div id="imgLocalBox" class="hidden space-y-3">
+                  <label class="block text-sm font-bold">اختر صورة من جهازك (ضغط تلقائي للتضمين داخل QR)</label>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <label for="inputImgFile" class="cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors">
+                      <i data-lucide="upload" class="w-4 h-4"></i> اختيار صورة
+                    </label>
+                    <input id="inputImgFile" type="file" accept="image/*" class="hidden" />
+                    <span id="imgFileStatus" class="text-xs text-slate-500 dark:text-slate-400">لم يتم اختيار صورة بعد</span>
+                  </div>
+                  <div id="imgCompressedPreviewBox" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img id="imgCompressedThumb" alt="معاينة الصورة المضغوطة" class="w-12 h-12 rounded-lg object-cover border border-slate-300 dark:border-slate-600 shrink-0" />
+                      <div class="text-xs min-w-0">
+                        <p id="imgCompressedMeta" class="font-bold truncate"></p>
+                        <p class="text-slate-500 dark:text-slate-400">مضمّنة بصيغة Data URL داخل الباركود</p>
+                      </div>
+                    </div>
+                    <a id="imgDirectDownloadLink" download="embedded-image.webp" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">تنزيل الصورة</a>
+                  </div>
+                  <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    <strong>تنبيه تقني:</strong> السعة القصوى لرمز QR القياسي هي <strong>2,953 بايت</strong> فقط، لذلك يتم ضغط الصورة المحلية تلقائياً لتلائم هذه السعة. كما أن بعض تطبيقات الكاميرا الافتراضية على iOS وAndroid تحظر فتح روابط <code dir="ltr">data:</code> تلقائياً لأسباب أمنية؛ للفتح المضمون والمباشر بدقة كاملة على جميع الهواتف يُنصح باستخدام «رابط صورة مباشر».
+                  </div>
+                </div>
+              </div>
+
+              <!-- File / PDF -->
+              <div data-form="file" class="qr-subform hidden space-y-2">
+                <label for="inputFileUrl" class="block text-sm font-bold">الرابط المباشر للملف أو مستند PDF</label>
+                <input id="inputFileUrl" type="url" dir="ltr" placeholder="https://example.com/document.pdf" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none text-sm text-left" />
+                <p class="text-xs text-slate-500 dark:text-slate-400">أدخل رابط الملف المباشر (مثل PDF أو DOCX مستضاف على سحابتك) ليفتح أو يُنزّل مباشرة عند المسح.</p>
+              </div>
+
+              <!-- vCard -->
+              <div data-form="vcard" class="qr-subform hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="vcName" class="block text-xs font-bold mb-1">الاسم الكامل *</label>
+                  <input id="vcName" type="text" placeholder="خالد محمد" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="vcPhone" class="block text-xs font-bold mb-1">رقم الجوال</label>
+                  <input id="vcPhone" type="tel" dir="ltr" placeholder="+966500000000" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="vcEmail" class="block text-xs font-bold mb-1">البريد الإلكتروني</label>
+                  <input id="vcEmail" type="email" dir="ltr" placeholder="name@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="vcOrg" class="block text-xs font-bold mb-1">الجهة / الشركة</label>
+                  <input id="vcOrg" type="text" placeholder="اسم المنشأة" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="vcTitle" class="block text-xs font-bold mb-1">المسمى الوظيفي</label>
+                  <input id="vcTitle" type="text" placeholder="مدير مشاريع" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="vcUrl" class="block text-xs font-bold mb-1">الموقع الإلكتروني</label>
+                  <input id="vcUrl" type="url" dir="ltr" placeholder="https://example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+
+              <!-- WiFi -->
+              <div data-form="wifi" class="qr-subform hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="wifiSsid" class="block text-xs font-bold mb-1">اسم الشبكة (SSID) *</label>
+                  <input id="wifiSsid" type="text" placeholder="MyHomeWiFi" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="wifiPass" class="block text-xs font-bold mb-1">كلمة المرور</label>
+                  <input id="wifiPass" type="text" dir="ltr" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="wifiEnc" class="block text-xs font-bold mb-1">نوع التشفير</label>
+                  <select id="wifiEnc" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="WPA">WPA / WPA2 / WPA3</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">مفتوحة (بلا كلمة مرور)</option>
+                  </select>
+                </div>
+                <div class="flex items-end pb-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+                    <input id="wifiHidden" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                    <span>شبكة مخفية (Hidden SSID)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Email -->
+              <div data-form="email" class="qr-subform hidden space-y-3">
+                <div>
+                  <label for="emailTo" class="block text-xs font-bold mb-1">البريد المستلم *</label>
+                  <input id="emailTo" type="email" dir="ltr" placeholder="contact@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="emailSubj" class="block text-xs font-bold mb-1">الموضوع</label>
+                  <input id="emailSubj" type="text" placeholder="استفسار عام" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="emailBody" class="block text-xs font-bold mb-1">نص الرسالة</label>
+                  <textarea id="emailBody" rows="2" placeholder="السلام عليكم..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+              </div>
+
+              <!-- SMS -->
+              <div data-form="sms" class="qr-subform hidden space-y-3">
+                <div>
+                  <label for="smsPhone" class="block text-xs font-bold mb-1">رقم الهاتف *</label>
+                  <input id="smsPhone" type="tel" dir="ltr" placeholder="+966500000000" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="smsMsg" class="block text-xs font-bold mb-1">نص الرسالة</label>
+                  <textarea id="smsMsg" rows="2" placeholder="مرحباً، أود الاستفسار عن..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+              </div>
+
+              <!-- Geo -->
+              <div data-form="geo" class="qr-subform hidden space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="geoLat" class="block text-xs font-bold mb-1">خط العرض (Latitude) *</label>
+                    <input id="geoLat" type="text" dir="ltr" placeholder="24.7136" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <div>
+                    <label for="geoLng" class="block text-xs font-bold mb-1">خط الطول (Longitude) *</label>
+                    <input id="geoLng" type="text" dir="ltr" placeholder="46.6753" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" data-geo="24.7136,46.6753" class="geo-preset px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs font-semibold">الرياض</button>
+                  <button type="button" data-geo="17.5656,44.2289" class="geo-preset px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs font-semibold">نجران</button>
+                  <button type="button" data-geo="21.4858,39.1925" class="geo-preset px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-xs font-semibold">جدة</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- QR Capacity Meter -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-slate-500 dark:text-slate-400">حجم البيانات المشفّرة:</span>
+                <span id="qrByteCounter" class="font-mono font-bold text-slate-700 dark:text-slate-200">0 / 2331 بايت</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="qrByteBar" class="h-full bg-indigo-500 transition-all duration-200" style="width: 2%"></div>
+              </div>
+              <div id="qrCapacityWarning" class="hidden mt-2.5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                <span id="qrCapacityWarningText">النص طويل جداً ويتجاوز سعة مستوى التصحيح الحالي.</span>
+                <button type="button" id="lowerEcBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold shrink-0">خفض إلى L</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Linear 1D / PDF417 Input Panel -->
+          <div id="linearPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="linearFormat" class="block text-sm font-bold mb-1.5">معيار الباركود</label>
+                <select id="linearFormat" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="CODE128">Code 128 (نص وأرقام عام)</option>
+                  <option value="EAN13">EAN-13 (المنتجات العالمية — 12/13 رقماً)</option>
+                  <option value="EAN8">EAN-8 (منتجات صغيرة — 7/8 أرقام)</option>
+                  <option value="UPC">UPC-A (أمريكا الشمالية — 11/12 رقماً)</option>
+                  <option value="CODE39">Code 39 (أحرف كبيرة وأرقام)</option>
+                  <option value="ITF">ITF (أرقام بعدد زوجي)</option>
+                  <option value="codabar">Codabar (مكتبات ومختبرات)</option>
+                  <option value="pdf417">PDF417 (ثنائي الأبعاد مكدّس)</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <button type="button" id="fillLinearExampleBtn" class="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-sm font-bold transition-colors flex items-center justify-center gap-2">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> تعبئة مثال صالح للمعيار
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="linearInput" class="block text-sm font-bold mb-1.5">قيمة الباركود</label>
+              <input id="linearInput" type="text" dir="ltr" value="PROD-2026-8841" placeholder="أدخل الرمز هنا..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono text-left outline-none focus:ring-2 focus:ring-indigo-500" />
+              <p id="linearHint" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Code 128 يقبل جميع أحرف ASCII الإنجليزية والأرقام والرموز.</p>
+            </div>
+          </div>
+
+          <!-- Customization Panel -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold flex items-center gap-2">
+                <i data-lucide="palette" class="w-4 h-4 text-indigo-500"></i> إعدادات التخصيص والمظهر
+              </h2>
+              <button type="button" id="resetStyleBtn" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">إعادة الافتراضي</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Colors -->
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70">
+                <div>
+                  <label for="fgColor" class="block text-xs font-bold">لون الرمز</label>
+                  <span id="fgColorHex" class="text-[11px] font-mono text-slate-500">#0f172a</span>
+                </div>
+                <input id="fgColor" type="color" value="#0f172a" class="w-9 h-9 rounded-lg" />
+              </div>
+
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70">
+                <div>
+                  <label for="bgColor" class="block text-xs font-bold">لون الخلفية</label>
+                  <span id="bgColorHex" class="text-[11px] font-mono text-slate-500">#ffffff</span>
+                </div>
+                <input id="bgColor" type="color" value="#ffffff" class="w-9 h-9 rounded-lg" />
+              </div>
+
+              <!-- Size -->
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <label for="sizeRange">حجم التصدير</label>
+                  <span id="sizeVal" class="font-mono text-indigo-600 dark:text-indigo-400">320px</span>
+                </div>
+                <input id="sizeRange" type="range" min="180" max="600" step="20" value="320" class="w-full accent-indigo-600" />
+              </div>
+
+              <!-- Margin -->
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <label for="marginRange">الهامش الأبيض (Quiet Zone)</label>
+                  <span id="marginVal" class="font-mono text-indigo-600 dark:text-indigo-400">12px</span>
+                </div>
+                <input id="marginRange" type="range" min="0" max="32" step="2" value="12" class="w-full accent-indigo-600" />
+              </div>
+            </div>
+
+            <!-- QR Specific Options -->
+            <div id="qrCustomOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div>
+                <label class="block text-xs font-bold mb-1.5">مستوى تصحيح الأخطاء (Error Correction)</label>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" data-ec="L" class="ec-btn py-1.5 rounded-lg border text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">L (7%)</button>
+                  <button type="button" data-ec="M" class="ec-btn py-1.5 rounded-lg border text-xs font-bold border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">M (15%)</button>
+                  <button type="button" data-ec="Q" class="ec-btn py-1.5 rounded-lg border text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">Q (25%)</button>
+                  <button type="button" data-ec="H" class="ec-btn py-1.5 rounded-lg border text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">H (30%)</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold mb-1.5">الشعار المركزي (Logo)</label>
+                <div class="flex items-center gap-2">
+                  <label for="logoFileInput" class="cursor-pointer flex-1 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 hover:border-indigo-500 text-xs font-semibold text-center transition-colors">
+                    <span id="logoBtnLabel">+ إضافة شعار مركزي</span>
+                  </label>
+                  <input id="logoFileInput" type="file" accept="image/*" class="hidden" />
+                  <button type="button" id="removeLogoBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-xs font-bold">حذف</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Linear Specific Options -->
+            <div id="linearCustomOptions" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <label for="barHeightRange">ارتفاع الخطوط</label>
+                  <span id="barHeightVal" class="font-mono text-indigo-600 dark:text-indigo-400">90px</span>
+                </div>
+                <input id="barHeightRange" type="range" min="40" max="180" step="10" value="90" class="w-full accent-indigo-600" />
+              </div>
+              <div class="flex items-center pt-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+                  <input id="showTextToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                  <span>عرض النص المقروء أسفل الباركود</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Left Column (Sticky Live Preview & Downloads) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold flex items-center gap-2">
+                <i data-lucide="eye" class="w-4 h-4 text-emerald-500"></i> المعاينة الحية الفورية
+              </h2>
+              <span id="previewFormatBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">QR • M</span>
+            </div>
+
+            <!-- Preview Stage -->
+            <div class="preview-checker rounded-2xl border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center min-h-[290px] relative overflow-hidden">
+              <canvas id="previewCanvas" class="max-w-full h-auto rounded-lg shadow-sm"></canvas>
+              <div id="previewEmptyState" class="hidden text-center space-y-2 py-8">
+                <i data-lucide="scan-line" class="w-10 h-10 mx-auto text-slate-400"></i>
+                <p id="previewStatusText" class="text-sm font-semibold text-slate-500 dark:text-slate-400">أدخل البيانات لبدء التوليد الفوري</p>
+              </div>
+            </div>
+
+            <!-- Error Banner -->
+            <div id="renderErrorBox" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-semibold"></div>
+
+            <!-- Download Buttons -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" id="dlPngBtn" class="dl-btn px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> PNG
+              </button>
+              <button type="button" id="dlSvgBtn" class="dl-btn px-3 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="file-code" class="w-3.5 h-3.5"></i> SVG
+              </button>
+              <button type="button" id="dlJpgBtn" class="dl-btn px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i> JPEG
+              </button>
+              <button type="button" id="dlPdfBtn" class="dl-btn px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF
+              </button>
+            </div>
+
+            <!-- Secondary Actions -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="copyPayloadBtn" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> نسخ المحتوى
+              </button>
+              <button type="button" id="saveHistoryBtn" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> حفظ في السجل
+              </button>
+            </div>
+
+            <!-- Encoded Payload Preview -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold text-slate-500">البيانات المضمّنة فعلياً:</span>
+                <button type="button" id="testCameraBtn" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">فحص توافق الكاميرا</button>
+              </div>
+              <pre id="payloadPreview" dir="ltr" class="text-[11px] font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 max-h-24 overflow-auto text-left text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-all"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: BATCH ZIP ==================== -->
+    <section id="view-batch" class="hidden fade-in max-w-4xl mx-auto">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold flex items-center gap-2">
+              <i data-lucide="layers" class="w-5 h-5 text-indigo-500"></i> توليد الدفعات وتنزيلها كملف ZIP
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">أدخل كل عنصر في سطر مستقل (يمكن استخدام الصيغة <code dir="ltr">اسم_الملف,القيمة</code> لتسمية كل صورة).</p>
+          </div>
+          <span id="batchCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 self-start">3 عناصر</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="batchFormat" class="block text-xs font-bold mb-1.5">نوع الباركود للدفعة</label>
+            <select id="batchFormat" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold outline-none">
+              <option value="QR">QR Code ثنائي الأبعاد</option>
+              <option value="CODE128">Code 128 خطي</option>
+              <option value="EAN13">EAN-13</option>
+              <option value="CODE39">Code 39</option>
+              <option value="pdf417">PDF417</option>
+            </select>
+          </div>
+          <div>
+            <label for="batchFileExt" class="block text-xs font-bold mb-1.5">صيغة الملفات داخل ZIP</label>
+            <select id="batchFileExt" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold outline-none">
+              <option value="png">صور PNG عالية الدقة</option>
+              <option value="svg">متجهات SVG للطباعة</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="batchTextarea" class="block text-xs font-bold mb-1.5">قائمة القيم (سطر لكل باركود — حتى 100 عنصر)</label>
+          <textarea id="batchTextarea" rows="7" dir="ltr" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm text-left outline-none focus:ring-2 focus:ring-indigo-500">product-01,https://example.com/item/1
+product-02,https://example.com/item/2
+product-03,https://example.com/item/3</textarea>
+        </div>
+
+        <div id="batchProgressWrap" class="hidden space-y-1.5">
+          <div class="flex justify-between text-xs font-bold">
+            <span id="batchProgressLabel">جارٍ التوليد...</span>
+            <span id="batchProgressPct" class="font-mono">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="batchProgressBar" class="h-full bg-indigo-600 transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="runBatchBtn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors flex items-center gap-2">
+            <i data-lucide="archive" class="w-4 h-4"></i> توليد وتنزيل ملف ZIP
+          </button>
+          <button type="button" id="clearBatchBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-bold transition-colors">مسح القائمة</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HISTORY ==================== -->
+    <section id="view-history" class="hidden fade-in max-w-4xl mx-auto">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold flex items-center gap-2">
+              <i data-lucide="history" class="w-5 h-5 text-indigo-500"></i> سجل التوليد المحلي
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">يُحفظ السجل في متصفحك فقط (localStorage) ولا يُشارك مع أي طرف.</p>
+          </div>
+          <button type="button" id="clearHistoryBtn" class="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-300 text-xs font-bold transition-colors">مسح السجل بالكامل</button>
+        </div>
+
+        <div id="historyList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ABOUT & PRIVACY ==================== -->
+    <section id="view-about" class="hidden fade-in max-w-4xl mx-auto space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <i data-lucide="info" class="w-5 h-5 text-indigo-500"></i> عن منصة مولّد الباركود الذكي
+        </h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          منصة ويب مستقلة ومجانية لتوليد رموز QR ثنائية الأبعاد والباركود الخطي (Code128, EAN-13, EAN-8, UPC-A, Code39, ITF, Codabar) ومعيار PDF417 بالكامل داخل المتصفح. صُممت لتعمل بسرعة عالية باللغة العربية (RTL) مع دعم الوضع الليلي، التخصيص الكامل للألوان والشعار، والتصدير بصيغ PNG وSVG وJPEG وPDF، وتوليد الدفعات في أرشيف ZIP.
+        </p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-500"></i> سياسة الخصوصية والأمان
+        </h2>
+        <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 list-disc list-inside leading-relaxed">
+          <li><strong>معالجة محلية 100% (Client-Side):</strong> تتم جميع عمليات تشفير النصوص والروابط وبيانات الاتصال وشبكات WiFi وضغط الصور وتوليد ملفات PDF وZIP داخل جهازك مباشرة.</li>
+          <li><strong>لا رفع للخوادم:</strong> لا تُرسل أي ملفات أو صور أو مدخلات إلى أي خادم خارجي ولا يتم تخزينها على الإنترنت.</li>
+          <li><strong>التخزين المحلي:</strong> يُستخدم <code dir="ltr">localStorage</code> في متصفحك فقط لحفظ تفضيل الوضع الليلي وسجل عمليات التوليد التي تختار حفظها، ويمكنك مسحها في أي وقت بضغطة زر.</li>
+          <li><strong>الفتح المباشر لرموز الصور:</strong> يفتح رابط الصورة المباشر (HTTPS) الصورة فوراً في متصفح الهاتف دون أي صفحة وسيطة مع إمكانية حفظها مباشرة، بينما يدعم وضع التضمين المحلي (Data URL) الصور الصغيرة جداً المضغوطة تلقائياً ضمن حدود سعة QR القياسية (2,953 بايت).</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <span>مولّد الباركود الذكي — معالجة محلية بالكامل داخل المتصفح</span>
+      <span>يدعم QR • Code128 • EAN-13 • EAN-8 • UPC-A • Code39 • ITF • Codabar • PDF417</span>
+    </div>
+  </footer>
+
+  <!-- Hidden SVG helper for JsBarcode -->
+  <svg id="hiddenSvgStage" class="hidden" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ===== Safe LocalStorage Helpers =====
+      const STORAGE_KEYS = {
+        theme: 'barcode_studio_theme_v1',
+        history: 'barcode_studio_history_v1'
+      };
+
+      function safeGet(key, fallback) {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSet(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (e) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      // ===== App State =====
+      const state = {
+        activeView: 'generator',
+        mode: 'qr', // 'qr' | 'linear'
+        qrType: 'url', // url, text, image, file, vcard, wifi, email, sms, geo
+        imgMode: 'url', // 'url' | 'local'
+        embeddedImageDataUrl: '',
+        embeddedImageExt: 'webp',
+        linearFormat: 'CODE128',
+        fgColor: '#0f172a',
+        bgColor: '#ffffff',
+        size: 320,
+        margin: 12,
+        ecLevel: 'M', // L, M, Q, H
+        logoDataUrl: '',
+        barHeight: 90,
+        showText: true,
+        currentPayload: '',
+        currentValid: false,
+        lastSvgString: '',
+        history: []
+      };
+
+      const QR_BYTE_LIMITS = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+
+      const LINEAR_META = {
+        CODE128: { example: 'PROD-2026-8841', hint: 'Code 128 يقبل أحرف ASCII الإنجليزية والأرقام والرموز.' },
+        EAN13: { example: '6281001234561', hint: 'EAN-13 يتطلب 12 رقماً (ويُحسب رقم التحقق تلقائياً) أو 13 رقماً صحيحاً.' },
+        EAN8: { example: '96385074', hint: 'EAN-8 يتطلب 7 أو 8 أرقام فقط.' },
+        UPC: { example: '012345678905', hint: 'UPC-A يتطلب 11 أو 12 رقماً فقط.' },
+        CODE39: { example: 'INV-2026-A1', hint: 'Code 39 يقبل الأحرف الإنجليزية الكبيرة (A-Z) والأرقام والرموز (- . $ / + % مسافة).' },
+        ITF: { example: '1234567890', hint: 'ITF يتطلب عدداً زوجياً من الأرقام فقط (مثل 8 أو 10 أرقام).' },
+        codabar: { example: 'A12345678B', hint: 'Codabar يقبل الأرقام والرموز (- $ : / . +) مع أحرف بداية ونهاية A-D.' },
+        pdf417: { example: 'INVOICE:2026-0412|TOTAL:450.00 SAR', hint: 'PDF417 باركود مكدّس ثنائي الأبعاد يدعم النصوص الطويلة والبيانات المهيكلة.' }
+      };
+
+      // ===== DOM References =====
+      const el = (id) => document.getElementById(id);
+
+      // ===== Toast Notification =====
+      function showToast(msg, type = 'info') {
+        const container = el('toastContainer');
+        const colors = {
+          info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900',
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+          warn: 'bg-amber-600 text-white'
+        };
+        const div = document.createElement('div');
+        div.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold fade-in ${colors[type] || colors.info}`;
+        div.textContent = msg;
+        container.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transition = 'opacity 0.25s';
+          setTimeout(() => div.remove(), 260);
+        }, 3200);
+      }
+
+      // ===== Theme =====
+      function initTheme() {
+        const saved = safeGet(STORAGE_KEYS.theme, '');
+        if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        safeSet(STORAGE_KEYS.theme, isDark ? 'dark' : 'light');
+      }
+
+      // ===== Navigation =====
+      function setView(viewName) {
+        state.activeView = viewName;
+        ['generator', 'batch', 'history', 'about'].forEach((v) => {
+          const sec = el('view-' + v);
+          if (sec) sec.classList.toggle('hidden', v !== viewName);
+        });
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const active = btn.dataset.nav === viewName;
+          btn.className = active
+            ? 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm flex items-center gap-1.5'
+            : 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5';
+        });
+
+        document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
+          const active = btn.dataset.nav === viewName;
+          btn.className = active
+            ? 'nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center gap-1.5'
+            : 'nav-btn-mobile px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5';
+        });
+
+        el('mobileNav').classList.add('hidden');
+        if (viewName === 'history') renderHistory();
+      }
+
+      // ===== Payload Builder =====
+      function buildQrPayload() {
+        switch (state.qrType) {
+          case 'url':
+            return el('inputUrl').value.trim();
+          case 'text':
+            return el('inputText').value;
+          case 'image':
+            return state.imgMode === 'url' ? el('inputImgUrl').value.trim() : state.embeddedImageDataUrl;
+          case 'file':
+            return el('inputFileUrl').value.trim();
+          case 'vcard': {
+            const name = el('vcName').value.trim();
+            const phone = el('vcPhone').value.trim();
+            const email = el('vcEmail').value.trim();
+            const org = el('vcOrg').value.trim();
+            const title = el('vcTitle').value.trim();
+            const url = el('vcUrl').value.trim();
+            if (!name && !phone && !email) return '';
+            const lines = ['BEGIN:VCARD', 'VERSION:3.0'];
+            if (name) lines.push('FN:' + name, 'N:' + name + ';;;;');
+            if (org) lines.push('ORG:' + org);
+            if (title) lines.push('TITLE:' + title);
+            if (phone) lines.push('TEL;TYPE=CELL:' + phone);
+            if (email) lines.push('EMAIL:' + email);
+            if (url) lines.push('URL:' + url);
+            lines.push('END:VCARD');
+            return lines.join('\n');
+          }
+          case 'wifi': {
+            const ssid = el('wifiSsid').value.trim();
+            if (!ssid) return '';
+            const pass = el('wifiPass').value;
+            const enc = el('wifiEnc').value;
+            const hidden = el('wifiHidden').checked ? 'true' : 'false';
+            const esc = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+            return `WIFI:T:${enc};S:${esc(ssid)};P:${enc === 'nopass' ? '' : esc(pass)};H:${hidden};;`;
+          }
+          case 'email': {
+            const to = el('emailTo').value.trim();
+            if (!to) return '';
+            const subj = el('emailSubj').value.trim();
+            const body = el('emailBody').value.trim();
+            const params = new URLSearchParams();
+            if (subj) params.set('subject', subj);
+            if (body) params.set('body', body);
+            const q = params.toString();
+            return `mailto:${to}${q ? '?' + q : ''}`;
+          }
+          case 'sms': {
+            const phone = el('smsPhone').value.trim();
+            if (!phone) return '';
+            const msg = el('smsMsg').value.trim();
+            return `SMSTO:${phone}:${msg}`;
+          }
+          case 'geo': {
+            const lat = el('geoLat').value.trim();
+            const lng = el('geoLng').value.trim();
+            if (!lat || !lng) return '';
+            return `geo:${lat},${lng}`;
+          }
+          default:
+            return '';
+        }
+      }
+
+      function utf8ByteLength(str) {
+        return new TextEncoder().encode(str).length;
+      }
+
+      function hexNoHash(hex) {
+        return (hex || '#000000').replace('#', '');
+      }
+
+      // ===== Core Render Function =====
+      function renderBarcode() {
+        const canvas = el('previewCanvas');
+        const emptyState = el('previewEmptyState');
+        const errBox = el('renderErrorBox');
+        const payloadEl = el('payloadPreview');
+        const badge = el('previewFormatBadge');
+
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+
+        const payload = state.mode === 'qr' ? buildQrPayload() : el('linearInput').value.trim();
+        state.currentPayload = payload;
+        payloadEl.textContent = payload ? (payload.length > 350 ? payload.slice(0, 350) + ' ... (' + payload.length + ' حرف)' : payload) : '— لا يوجد محتوى —';
+
+        // Update QR capacity meter
+        if (state.mode === 'qr') {
+          const bytes = utf8ByteLength(payload);
+          const maxBytes = QR_BYTE_LIMITS[state.ecLevel];
+          const pct = Math.min(100, Math.round((bytes / maxBytes) * 100));
+          el('qrByteCounter').textContent = `${bytes} / ${maxBytes} بايت`;
+          const bar = el('qrByteBar');
+          bar.style.width = `${Math.max(bytes > 0 ? 3 : 0, pct)}%`;
+          bar.className = `h-full transition-all duration-200 ${bytes > maxBytes ? 'bg-rose-500' : pct > 80 ? 'bg-amber-500' : 'bg-indigo-500'}`;
+
+          const warnBox = el('qrCapacityWarning');
+          if (bytes > maxBytes) {
+            warnBox.classList.remove('hidden');
+            const lowerBtn = el('lowerEcBtn');
+            if (state.ecLevel !== 'L' && bytes <= QR_BYTE_LIMITS.L) {
+              el('qrCapacityWarningText').textContent = `الحجم (${bytes} بايت) يتجاوز سعة المستوى ${state.ecLevel}. يمكنك خفض التصحيح إلى L لاستيعابه.`;
+              lowerBtn.classList.remove('hidden');
+            } else {
+              el('qrCapacityWarningText').textContent = `الحجم (${bytes} بايت) يتجاوز السعة القصوى لرمز QR (2,953 بايت). يرجى اختصار النص أو استخدام رابط مباشر.`;
+              lowerBtn.classList.add('hidden');
+            }
+          } else {
+            warnBox.classList.add('hidden');
+          }
+          badge.textContent = `QR • ${state.ecLevel}`;
+        } else {
+          badge.textContent = state.linearFormat.toUpperCase();
+        }
+
+        if (!payload) {
+          canvas.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          el('previewStatusText').textContent = 'أدخل البيانات لبدء التوليد الفوري';
+          setDownloadsEnabled(false);
+          state.currentValid = false;
+          state.lastSvgString = '';
+          return;
+        }
+
+        canvas.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+
+        try {
+          if (state.mode === 'qr') {
+            renderQrToCanvasAndSvg(payload, canvas);
+          } else if (state.linearFormat === 'pdf417') {
+            renderPdf417ToCanvasAndSvg(payload, canvas);
+          } else {
+            renderLinear1DToCanvasAndSvg(payload, canvas);
+          }
+          state.currentValid = true;
+          setDownloadsEnabled(true);
+        } catch (err) {
+          canvas.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          el('previewStatusText').textContent = 'تعذّر توليد الباركود للمدخل الحالي';
+          errBox.textContent = formatFriendlyError(err);
+          errBox.classList.remove('hidden');
+          state.currentValid = false;
+          state.lastSvgString = '';
+          setDownloadsEnabled(false);
+        }
+      }
+
+      function formatFriendlyError(err) {
+        const msg = (err && err.message) ? String(err.message) : String(err);
+        if (state.mode === 'linear' && state.linearFormat !== 'pdf417') {
+          return `المدخل غير متوافق مع معيار ${state.linearFormat}: ${LINEAR_META[state.linearFormat].hint}`;
+        }
+        if (msg.toLowerCase().includes('too big') || msg.toLowerCase().includes('capacity') || msg.toLowerCase().includes('length')) {
+          return 'حجم البيانات يتجاوز السعة القصوى للباركود. جرّب تقليل النص أو خفض مستوى تصحيح الأخطاء إلى L.';
+        }
+        return 'حدث خطأ أثناء التوليد: ' + msg;
+      }
+
+      function renderQrToCanvasAndSvg(payload, canvas) {
+        if (typeof window.bwipjs === 'undefined') {
+          throw new Error('مكتبة التوليد لم تكتمل تحميلها بعد.');
+        }
+        const bytes = utf8ByteLength(payload);
+        if (bytes > QR_BYTE_LIMITS[state.ecLevel]) {
+          throw new Error('capacity exceeded');
+        }
+
+        const padding = Math.max(0, Math.round(state.margin / 3));
+        const opts = {
+          bcid: 'qrcode',
+          text: payload,
+          scale: 6,
+          eclevel: state.ecLevel,
+          barcolor: hexNoHash(state.fgColor),
+          backgroundcolor: hexNoHash(state.bgColor),
+          paddingwidth: padding,
+          paddingheight: padding
+        };
+
+        const tempCanvas = document.createElement('canvas');
+        window.bwipjs.toCanvas(tempCanvas, opts);
+
+        // Scale smoothly to user-selected size
+        canvas.width = state.size;
+        canvas.height = state.size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = state.bgColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tempCanvas, 0, 0, canvas.width, canvas.height);
+
+        // Generate clean SVG
+        let svgStr = window.bwipjs.toSVG(opts);
+
+        // Composite center logo if present
+        if (state.logoDataUrl) {
+          drawLogoOnCanvas(ctx, canvas.width, canvas.height, state.logoDataUrl);
+          svgStr = injectLogoIntoSvg(svgStr, state.logoDataUrl);
+        }
+        state.lastSvgString = svgStr;
+      }
+
+      function drawLogoOnCanvas(ctx, w, h, dataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          const boxSize = Math.round(w * 0.22);
+          const x = Math.round((w - boxSize) / 2);
+          const y = Math.round((h - boxSize) / 2);
+          const pad = Math.round(boxSize * 0.12);
+          ctx.fillStyle = state.bgColor;
+          ctx.beginPath();
+          ctx.roundRect(x - pad, y - pad, boxSize + pad * 2, boxSize + pad * 2, 10);
+          ctx.fill();
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(img, x, y, boxSize, boxSize);
+        };
+        img.src = dataUrl;
+      }
+
+      function injectLogoIntoSvg(svgStr, dataUrl) {
+        const vbMatch = svgStr.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+        if (!vbMatch) return svgStr;
+        const vw = parseFloat(vbMatch[1]);
+        const vh = parseFloat(vbMatch[2]);
+        const box = vw * 0.22;
+        const pad = box * 0.12;
+        const x = (vw - box) / 2;
+        const y = (vh - box) / 2;
+        const overlay = `<rect x="${(x - pad).toFixed(2)}" y="${(y - pad).toFixed(2)}" width="${(box + pad * 2).toFixed(2)}" height="${(box + pad * 2).toFixed(2)}" rx="4" fill="${state.bgColor}" /><image href="${dataUrl}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${box.toFixed(2)}" height="${box.toFixed(2)}" preserveAspectRatio="xMidYMid slice" />`;
+        return svgStr.replace('</svg>', overlay + '</svg>');
+      }
+
+      function renderPdf417ToCanvasAndSvg(payload, canvas) {
+        if (typeof window.bwipjs === 'undefined') {
+          throw new Error('مكتبة PDF417 غير متاحة.');
+        }
+        const padding = Math.max(2, Math.round(state.margin / 2));
+        const opts = {
+          bcid: 'pdf417',
+          text: payload,
+          scale: 3,
+          height: Math.max(10, Math.round(state.barHeight / 4)),
+          barcolor: hexNoHash(state.fgColor),
+          backgroundcolor: hexNoHash(state.bgColor),
+          paddingwidth: padding,
+          paddingheight: padding,
+          includetext: state.showText
+        };
+        window.bwipjs.toCanvas(canvas, opts);
+        state.lastSvgString = window.bwipjs.toSVG(opts);
+      }
+
+      function renderLinear1DToCanvasAndSvg(payload, canvas) {
+        if (typeof window.JsBarcode === 'undefined') {
+          throw new Error('مكتبة JsBarcode غير متاحة.');
+        }
+        // Reject non-ASCII for 1D linear standards
+        if (/[^\x00-\x7F]/.test(payload)) {
+          throw new Error('المعايير الخطية 1D لا تدعم الأحرف العربية؛ استخدم QR أو PDF417 للنصوص العربية.');
+        }
+
+        const opts = {
+          format: state.linearFormat,
+          lineColor: state.fgColor,
+          background: state.bgColor,
+          width: 2.2,
+          height: state.barHeight,
+          margin: state.margin,
+          displayValue: state.showText,
+          fontSize: 16
+        };
+
+        window.JsBarcode(canvas, payload, opts);
+
+        const svgStage = el('hiddenSvgStage');
+        svgStage.innerHTML = '';
+        window.JsBarcode(svgStage, payload, opts);
+        state.lastSvgString = new XMLSerializer().serializeToString(svgStage);
+      }
+
+      function setDownloadsEnabled(enabled) {
+        document.querySelectorAll('.dl-btn').forEach((btn) => {
+          btn.disabled = !enabled;
+        });
+      }
+
+      // ===== Downloads =====
+      function triggerDownload(href, filename) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function getBaseFilename() {
+        const tag = state.mode === 'qr' ? `qr-${state.qrType}` : `barcode-${state.linearFormat.toLowerCase()}`;
+        return `${tag}-${Date.now()}`;
+      }
+
+      function downloadRaster(mime, ext) {
+        if (!state.currentValid) return;
+        const canvas = el('previewCanvas');
+        const url = canvas.toDataURL(mime, 0.95);
+        triggerDownload(url, `${getBaseFilename()}.${ext}`);
+        showToast(`تم تنزيل الملف بصيغة ${ext.toUpperCase()}`, 'success');
+      }
+
+      function downloadSvg() {
+        if (!state.currentValid || !state.lastSvgString) return;
+        const blob = new Blob([state.lastSvgString], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, `${getBaseFilename()}.svg`);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('تم تنزيل الملف بصيغة SVG المتجهية', 'success');
+      }
+
+      function downloadPdf() {
+        if (!state.currentValid || !window.jspdf) return;
+        const { jsPDF } = window.jspdf;
+        const canvas = el('previewCanvas');
+        const imgData = canvas.toDataURL('image/png');
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const ratio = canvas.height / canvas.width;
+        const drawW = Math.min(120, pageW - 40);
+        const drawH = drawW * ratio;
+        const x = (pageW - drawW) / 2;
+        doc.addImage(imgData, 'PNG', x, 35, drawW, drawH);
+        doc.save(`${getBaseFilename()}.pdf`);
+        showToast('تم تصدير ملف PDF بنجاح', 'success');
+      }
+
+      // ===== Local Image Compression for QR Data URL =====
+      function handleLocalImageUpload(file) {
+        if (!file) return;
+        const statusEl = el('imgFileStatus');
+        statusEl.textContent = 'جارٍ ضغط الصورة محلياً...';
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxBytes = QR_BYTE_LIMITS.L; // 2953 bytes hard ceiling
+            let bestUrl = '';
+            const dims = [96, 80, 64, 52, 44, 36, 28];
+            const qualities = [0.65, 0.5, 0.35, 0.25, 0.15];
+
+            outer:
+            for (const maxDim of dims) {
+              const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+              const w = Math.max(12, Math.round(img.width * scale));
+              const h = Math.max(12, Math.round(img.height * scale));
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+
+              for (const q of qualities) {
+                const candidate = c.toDataURL('image/webp', q);
+                if (utf8ByteLength(candidate) <= maxBytes - 20) {
+                  bestUrl = candidate;
+                  state.embeddedImageExt = 'webp';
+                  break outer;
+                }
+                const jpgCand = c.toDataURL('image/jpeg', q);
+                if (utf8ByteLength(jpgCand) <= maxBytes - 20) {
+                  bestUrl = jpgCand;
+                  state.embeddedImageExt = 'jpg';
+                  break outer;
+                }
+              }
+            }
+
+            if (!bestUrl) {
+              statusEl.textContent = 'تعذّر ضغط الصورة ضمن سعة 2,953 بايت.';
+              showToast('الصورة معقدة جداً للتضمين المباشر؛ استخدم رابط صورة مباشر.', 'error');
+              return;
+            }
+
+            state.embeddedImageDataUrl = bestUrl;
+            // Automatically switch EC to L to fit maximum image quality
+            setEcLevel('L', false);
+            const byteLen = utf8ByteLength(bestUrl);
+            statusEl.textContent = `تم الضغط محلياً بنجاح (${byteLen} بايت)`;
+            el('imgCompressedThumb').src = bestUrl;
+            el('imgCompressedMeta').textContent = `${file.name} • ${byteLen} بايت`;
+            const dlLink = el('imgDirectDownloadLink');
+            dlLink.href = bestUrl;
+            dlLink.download = `qr-image.${state.embeddedImageExt}`;
+            el('imgCompressedPreviewBox').classList.remove('hidden');
+            renderBarcode();
+            showToast('تم تضمين الصورة المضغوطة داخل رمز QR', 'success');
+          };
+          img.onerror = () => {
+            statusEl.textContent = 'تعذّر قراءة ملف الصورة.';
+            showToast('الملف المختار ليس صورة صالحة.', 'error');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // ===== Clipboard Copy =====
+      function copyPayload() {
+        if (!state.currentPayload) {
+          showToast('لا يوجد محتوى لنسخه.', 'warn');
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(state.currentPayload)
+            .then(() => showToast('تم نسخ المحتوى إلى الحافظة', 'success'))
+            .catch(() => fallbackCopy(state.currentPayload));
+        } else {
+          fallbackCopy(state.currentPayload);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('تم نسخ المحتوى إلى الحافظة', 'success');
+        } catch (e) {
+          showToast('تعذّر النسخ التلقائي في هذا المتصفح.', 'error');
+        }
+        ta.remove();
+      }
+
+      // ===== History Management =====
+      function loadHistory() {
+        try {
+          const raw = safeGet(STORAGE_KEYS.history, '[]');
+          const parsed = JSON.parse(raw);
+          state.history = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          state.history = [];
+        }
+        updateHistoryBadge();
+      }
+
+      function saveHistoryStore() {
+        safeSet(STORAGE_KEYS.history, JSON.stringify(state.history.slice(0, 30)));
+        updateHistoryBadge();
+      }
+
+      function updateHistoryBadge() {
+        el('historyBadge').textContent = String(state.history.length);
+      }
+
+      function addCurrentToHistory() {
+        if (!state.currentValid || !state.currentPayload) {
+          showToast('ولّد باركود صالحاً أولاً قبل الحفظ.', 'warn');
+          return;
+        }
+        const item = {
+          id: 'h_' + Date.now(),
+          mode: state.mode,
+          subType: state.mode === 'qr' ? state.qrType : state.linearFormat,
+          payload: state.currentPayload,
+          fgColor: state.fgColor,
+          bgColor: state.bgColor,
+          createdAt: new Date().toLocaleString('ar-SA')
+        };
+        // Deduplicate top identical entry
+        state.history = [item, ...state.history.filter((x) => !(x.payload === item.payload && x.subType === item.subType))].slice(0, 30);
+        saveHistoryStore();
+        showToast('تم الحفظ في السجل المحلي', 'success');
+      }
+
+      function renderHistory() {
+        const list = el('historyList');
+        if (!state.history.length) {
+          list.innerHTML = `<div class="text-center py-10 text-slate-500 dark:text-slate-400 text-sm">لا توجد عناصر محفوظة في السجل بعد. اضغط «حفظ في السجل» من صفحة المولّد.</div>`;
+          return;
+        }
+        list.innerHTML = state.history.map((item) => {
+          const snippet = item.payload.length > 90 ? item.payload.slice(0, 90) + '...' : item.payload;
+          const escapedSnippet = snippet.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">${item.mode === 'qr' ? 'QR • ' + item.subType : item.subType}</span>
+                  <span class="text-[11px] text-slate-400">${item.createdAt}</span>
+                </div>
+                <p dir="ltr" class="text-xs font-mono text-slate-700 dark:text-slate-200 truncate text-left">${escapedSnippet}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" data-hist-load="${item.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">استعادة</button>
+                <button type="button" data-hist-del="${item.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-bold">حذف</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ===== Batch Generation & ZIP =====
+      function parseBatchLines() {
+        const raw = el('batchTextarea').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        return raw.slice(0, 100).map((line, idx) => {
+          const commaIdx = line.indexOf(',');
+          if (commaIdx > 0 && commaIdx < 40 && !line.startsWith('http')) {
+            const label = line.slice(0, commaIdx).trim().replace(/[^a-zA-Z0-9_\-\u0600-\u06FF]/g, '_');
+            const val = line.slice(commaIdx + 1).trim();
+            if (val) return { name: label || `code_${idx + 1}`, value: val };
+          }
+          return { name: `code_${String(idx + 1).padStart(2, '0')}`, value: line };
+        });
+      }
+
+      async function runBatchZip() {
+        const items = parseBatchLines();
+        if (!items.length) {
+          showToast('أدخل سطراً واحداً على الأقل لتوليد الدفعة.', 'warn');
+          return;
+        }
+        if (typeof window.JSZip === 'undefined') {
+          showToast('مكتبة ضغط ZIP غير متاحة حالياً.', 'error');
+          return;
+        }
+
+        const format = el('batchFormat').value;
+        const ext = el('batchFileExt').value;
+        const zip = new window.JSZip();
+        const progWrap = el('batchProgressWrap');
+        const progBar = el('batchProgressBar');
+        const progPct = el('batchProgressPct');
+        const progLbl = el('batchProgressLabel');
+
+        progWrap.classList.remove('hidden');
+        let successCount = 0;
+        let failCount = 0;
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const pct = Math.round(((i + 1) / items.length) * 100);
+          progBar.style.width = pct + '%';
+          progPct.textContent = pct + '%';
+          progLbl.textContent = `جارٍ توليد (${i + 1} من ${items.length}): ${item.name}`;
+
+          try {
+            if (format === 'QR' || format === 'pdf417') {
+              const opts = {
+                bcid: format === 'QR' ? 'qrcode' : 'pdf417',
+                text: item.value,
+                scale: format === 'QR' ? 6 : 3,
+                eclevel: state.ecLevel,
+                barcolor: hexNoHash(state.fgColor),
+                backgroundcolor: hexNoHash(state.bgColor),
+                paddingwidth: 4,
+                paddingheight: 4
+              };
+              if (ext === 'svg') {
+                zip.file(`${item.name}.svg`, window.bwipjs.toSVG(opts));
+              } else {
+                const c = document.createElement('canvas');
+                window.bwipjs.toCanvas(c, opts);
+                const b64 = c.toDataURL('image/png').split(',')[1];
+                zip.file(`${item.name}.png`, b64, { base64: true });
+              }
+            } else {
+              if (ext === 'svg') {
+                const svgNode = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                window.JsBarcode(svgNode, item.value, {
+                  format,
+                  lineColor: state.fgColor,
+                  background: state.bgColor,
+                  height: state.barHeight,
+                  margin: state.margin,
+                  displayValue: state.showText
+                });
+                zip.file(`${item.name}.svg`, new XMLSerializer().serializeToString(svgNode));
+              } else {
+                const c = document.createElement('canvas');
+                window.JsBarcode(c, item.value, {
+                  format,
+                  lineColor: state.fgColor,
+                  background: state.bgColor,
+                  height: state.barHeight,
+                  margin: state.margin,
+                  displayValue: state.showText
+                });
+                const b64 = c.toDataURL('image/png').split(',')[1];
+                zip.file(`${item.name}.png`, b64, { base64: true });
+              }
+            }
+            successCount++;
+          } catch (e) {
+            failCount++;
+          }
+          // Yield briefly to keep UI responsive
+          await new Promise((r) => setTimeout(r, 5));
+        }
+
+        if (successCount === 0) {
+          showToast('لم تنجح أي عملية توليد في الدفعة؛ تحقق من توافق القيم مع المعيار.', 'error');
+          return;
+        }
+
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, `barcodes-batch-${Date.now()}.zip`);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast(`تم تنزيل الأرشيف (${successCount} ملف ناجح${failCount ? `، ${failCount} متجاوز` : ''})`, 'success');
+      }
+
+      // ===== Mode & Sub-type Switchers =====
+      function setMode(mode) {
+        state.mode = mode;
+        const isQr = mode === 'qr';
+        el('qrPanel').classList.toggle('hidden', !isQr);
+        el('linearPanel').classList.toggle('hidden', isQr);
+        el('qrCustomOptions').classList.toggle('hidden', !isQr);
+        el('linearCustomOptions').classList.toggle('hidden', isQr);
+
+        el('modeQrBtn').className = isQr
+          ? 'flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2'
+          : 'flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-2';
+
+        el('modeLinearBtn').className = !isQr
+          ? 'flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center justify-center gap-2'
+          : 'flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-2';
+
+        renderBarcode();
+      }
+
+      function setQrType(type) {
+        state.qrType = type;
+        document.querySelectorAll('.qr-type-btn').forEach((btn) => {
+          const active = btn.dataset.qrType === type;
+          btn.className = active
+            ? 'qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+            : 'qr-type-btn px-2.5 py-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800';
+        });
+        document.querySelectorAll('.qr-subform').forEach((f) => {
+          f.classList.toggle('hidden', f.dataset.form !== type);
+        });
+        renderBarcode();
+      }
+
+      function setEcLevel(level, shouldRender = true) {
+        state.ecLevel = level;
+        document.querySelectorAll('.ec-btn').forEach((btn) => {
+          const active = btn.dataset.ec === level;
+          btn.className = active
+            ? 'ec-btn py-1.5 rounded-lg border text-xs font-bold border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+            : 'ec-btn py-1.5 rounded-lg border text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300';
+        });
+        if (shouldRender) renderBarcode();
+      }
+
+      function setImageMode(mode) {
+        state.imgMode = mode;
+        const isUrl = mode === 'url';
+        el('imgUrlBox').classList.toggle('hidden', !isUrl);
+        el('imgLocalBox').classList.toggle('hidden', isUrl);
+        el('imgModeUrlBtn').className = isUrl
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300';
+        el('imgModeLocalBtn').className = !isUrl
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300';
+        renderBarcode();
+      }
+
+      // ===== Event Bindings =====
+      function bindEvents() {
+        el('themeToggleBtn').addEventListener('click', toggleTheme);
+        el('mobileMenuBtn').addEventListener('click', () => el('mobileNav').classList.toggle('hidden'));
+
+        document.querySelectorAll('[data-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => setView(btn.dataset.nav));
+        });
+
+        el('modeQrBtn').addEventListener('click', () => setMode('qr'));
+        el('modeLinearBtn').addEventListener('click', () => setMode('linear'));
+
+        document.querySelectorAll('.qr-type-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setQrType(btn.dataset.qrType));
+        });
+
+        el('imgModeUrlBtn').addEventListener('click', () => setImageMode('url'));
+        el('imgModeLocalBtn').addEventListener('click', () => setImageMode('local'));
+
+        el('inputImgFile').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) handleLocalImageUpload(e.target.files[0]);
+        });
+
+        // All QR form inputs trigger live render
+        const qrInputs = [
+          'inputUrl', 'inputText', 'inputImgUrl', 'inputFileUrl',
+          'vcName', 'vcPhone', 'vcEmail', 'vcOrg', 'vcTitle', 'vcUrl',
+          'wifiSsid', 'wifiPass', 'wifiEnc', 'wifiHidden',
+          'emailTo', 'emailSubj', 'emailBody',
+          'smsPhone', 'smsMsg', 'geoLat', 'geoLng'
+        ];
+        qrInputs.forEach((id) => {
+          const node = el(id);
+          if (node) {
+            node.addEventListener('input', renderBarcode);
+            node.addEventListener('change', renderBarcode);
+          }
+        });
+
+        // Geo presets
+        document.querySelectorAll('.geo-preset').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [lat, lng] = btn.dataset.geo.split(',');
+            el('geoLat').value = lat;
+            el('geoLng').value = lng;
+            renderBarcode();
+          });
+        });
+
+        // Linear inputs
+        el('linearFormat').addEventListener('change', (e) => {
+          state.linearFormat = e.target.value;
+          el('linearHint').textContent = LINEAR_META[state.linearFormat].hint;
+          renderBarcode();
+        });
+        el('linearInput').addEventListener('input', renderBarcode);
+        el('fillLinearExampleBtn').addEventListener('click', () => {
+          el('linearInput').value = LINEAR_META[state.linearFormat].example;
+          renderBarcode();
+        });
+
+        // Customization controls
+        el('fgColor').addEventListener('input', (e) => {
+          state.fgColor = e.target.value;
+          el('fgColorHex').textContent = e.target.value;
+          renderBarcode();
+        });
+        el('bgColor').addEventListener('input', (e) => {
+          state.bgColor = e.target.value;
+          el('bgColorHex').textContent = e.target.value;
+          renderBarcode();
+        });
+        el('sizeRange').addEventListener('input', (e) => {
+          state.size = Number(e.target.value);
+          el('sizeVal').textContent = `${state.size}px`;
+          renderBarcode();
+        });
+        el('marginRange').addEventListener('input', (e) => {
+          state.margin = Number(e.target.value);
+          el('marginVal').textContent = `${state.margin}px`;
+          renderBarcode();
+        });
+        el('barHeightRange').addEventListener('input', (e) => {
+          state.barHeight = Number(e.target.value);
+          el('barHeightVal').textContent = `${state.barHeight}px`;
+          renderBarcode();
+        });
+        el('showTextToggle').addEventListener('change', (e) => {
+          state.showText = e.target.checked;
+          renderBarcode();
+        });
+
+        document.querySelectorAll('.ec-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setEcLevel(btn.dataset.ec));
+        });
+        el('lowerEcBtn').addEventListener('click', () => setEcLevel('L'));
+
+        // Logo upload
+        el('logoFileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.logoDataUrl = ev.target.result;
+            el('logoBtnLabel').textContent = file.name.slice(0, 18);
+            el('removeLogoBtn').classList.remove('hidden');
+            if (state.ecLevel === 'L' || state.ecLevel === 'M') {
+              setEcLevel('H', false);
+              showToast('تم رفع تصحيح الأخطاء إلى H تلقائياً لضمان قراءة الشعار', 'info');
+            }
+            renderBarcode();
+          };
+          reader.readAsDataURL(file);
+        });
+
+        el('removeLogoBtn').addEventListener('click', () => {
+          state.logoDataUrl = '';
+          el('logoFileInput').value = '';
+          el('logoBtnLabel').textContent = '+ إضافة شعار مركزي';
+          el('removeLogoBtn').classList.add('hidden');
+          renderBarcode();
+        });
+
+        el('resetStyleBtn').addEventListener('click', () => {
+          state.fgColor = '#0f172a';
+          state.bgColor = '#ffffff';
+          state.size = 320;
+          state.margin = 12;
+          state.barHeight = 90;
+          state.showText = true;
+          state.logoDataUrl = '';
+          el('fgColor').value = '#0f172a';
+          el('fgColorHex').textContent = '#0f172a';
+          el('bgColor').value = '#ffffff';
+          el('bgColorHex').textContent = '#ffffff';
+          el('sizeRange').value = '320';
+          el('sizeVal').textContent = '320px';
+          el('marginRange').value = '12';
+          el('marginVal').textContent = '12px';
+          el('barHeightRange').value = '90';
+          el('barHeightVal').textContent = '90px';
+          el('showTextToggle').checked = true;
+          el('logoBtnLabel').textContent = '+ إضافة شعار مركزي';
+          el('removeLogoBtn').classList.add('hidden');
+          setEcLevel('M', false);
+          renderBarcode();
+          showToast('تمت استعادة الإعدادات الافتراضية', 'info');
+        });
+
+        // Downloads & actions
+        el('dlPngBtn').addEventListener('click', () => downloadRaster('image/png', 'png'));
+        el('dlJpgBtn').addEventListener('click', () => downloadRaster('image/jpeg', 'jpg'));
+        el('dlSvgBtn').addEventListener('click', downloadSvg);
+        el('dlPdfBtn').addEventListener('click', downloadPdf);
+        el('copyPayloadBtn').addEventListener('click', copyPayload);
+        el('saveHistoryBtn').addEventListener('click', addCurrentToHistory);
+
+        // Camera check helper (graceful handling when camera unavailable)
+        el('testCameraBtn').addEventListener('click', async () => {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showToast('الكاميرا غير متاحة في هذه البيئة؛ امسح الرمز مباشرة بكاميرا هاتفك.', 'warn');
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            stream.getTracks().forEach((t) => t.stop());
+            showToast('الكاميرا متاحة وجاهزة للمسح.', 'success');
+          } catch (err) {
+            showToast('تعذّر الوصول للكاميرا أو تم رفض الإذن؛ يمكنك المسح مباشرة من تطبيق الكاميرا في هاتفك.', 'warn');
+          }
+        });
+
+        // Batch events
+        el('batchTextarea').addEventListener('input', () => {
+          const count = parseBatchLines().length;
+          el('batchCountBadge').textContent = `${count} عنصر`;
+        });
+        el('runBatchBtn').addEventListener('click', runBatchZip);
+        el('clearBatchBtn').addEventListener('click', () => {
+          el('batchTextarea').value = '';
+          el('batchCountBadge').textContent = '0 عنصر';
+          el('batchProgressWrap').classList.add('hidden');
+        });
+
+        // History delegation
+        el('historyList').addEventListener('click', (e) => {
+          const loadBtn = e.target.closest('[data-hist-load]');
+          const delBtn = e.target.closest('[data-hist-del]');
+          if (delBtn) {
+            const id = delBtn.dataset.histDel;
+            state.history = state.history.filter((x) => x.id !== id);
+            saveHistoryStore();
+            renderHistory();
+            showToast('تم حذف العنصر من السجل', 'info');
+          } else if (loadBtn) {
+            const item = state.history.find((x) => x.id === loadBtn.dataset.histLoad);
+            if (!item) return;
+            state.fgColor = item.fgColor || '#0f172a';
+            state.bgColor = item.bgColor || '#ffffff';
+            el('fgColor').value = state.fgColor;
+            el('fgColorHex').textContent = state.fgColor;
+            el('bgColor').value = state.bgColor;
+            el('bgColorHex').textContent = state.bgColor;
+            if (item.mode === 'qr') {
+              setMode('qr');
+              setQrType('text');
+              el('inputText').value = item.payload;
+            } else {
+              setMode('linear');
+              state.linearFormat = item.subType;
+              el('linearFormat').value = item.subType;
+              el('linearInput').value = item.payload;
+            }
+            setView('generator');
+            renderBarcode();
+            showToast('تمت استعادة الباركود في المولّد', 'success');
+          }
+        });
+
+        el('clearHistoryBtn').addEventListener('click', () => {
+          state.history = [];
+          saveHistoryStore();
+          renderHistory();
+          showToast('تم مسح السجل المحلي بالكامل', 'info');
+        });
+      }
+
+      // ===== Init =====
+      function init() {
+        initTheme();
+        loadHistory();
+        bindEvents();
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+        renderBarcode();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
